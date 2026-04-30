@@ -96,6 +96,18 @@ MAIN
     DEFINE user_question_2 STRING = "Can I find running shoes here?"
     DEFINE llm_response_2 STRING
 
+    IF arg_val(1)=="-h" THEN
+       DISPLAY "Usage: fglrun ai_rag_items <provider> <model> <data-file> [<db-source> [<db-user> <db-pswd>]]"
+       EXIT PROGRAM 0
+    END IF
+
+    CALL aim_anthropic.initialize()
+    CALL aim_openai.initialize()
+    CALL aim_gemini.initialize()
+    CALL aim_mistral.initialize()
+
+    CALL aim_vectors.initialize()
+
     CALL ui.Interface.loadStyles("styles.4st")
 
     OPTIONS INPUT WRAP, FIELD ORDER FORM
@@ -103,6 +115,7 @@ MAIN
     OPEN FORM f1 FROM "ai_rag_items"
     DISPLAY FORM f1
 
+    INITIALIZE params.* TO NULL
     LOCATE params_file IN FILE "params.json"
 
     IF num_args()==0 THEN
@@ -128,6 +141,7 @@ MAIN
           LET params.dbuser = arg_val(x:=x+1)
           LET params.dbpswd = arg_val(x:=x+1)
        END IF
+--display util.JSON.format(util.JSON.stringify(params))
     END IF
     IF params.max_cosine_distance IS NULL THEN
        LET params.max_cosine_distance = 0.45
@@ -145,13 +159,6 @@ MAIN
         CONNECT TO params.dbsource USER params.dbuser USING params.dbpswd
     END IF
     LET dbserver = fgl_db_driver_type()
-
-    CALL aim_anthropic.initialize()
-    CALL aim_openai.initialize()
-    CALL aim_gemini.initialize()
-    CALL aim_mistral.initialize()
-
-    CALL aim_vectors.initialize()
 
     LET s = fill_item_list(item_list,params.vector_dimension)
 
@@ -587,6 +594,8 @@ FUNCTION _vector_sql_data_type(vector_dimension INTEGER) RETURNS STRING
     WHEN "pgs" RETURN SFMT("VECTOR(%1)",vector_dimension)
     WHEN "ora" RETURN SFMT("VECTOR(%1,FLOAT32)",vector_dimension)
     WHEN "snc" RETURN SFMT("VECTOR(%1,FLOAT32)",vector_dimension)
+    WHEN "mys" RETURN SFMT("VECTOR(%1)",vector_dimension)
+    WHEN "mdb" RETURN SFMT("VECTOR(%1)",vector_dimension)
     OTHERWISE RETURN "?"
     END CASE
 END FUNCTION
@@ -597,6 +606,8 @@ FUNCTION _vector_sql_cosine_distance(vector_dimension INTEGER, op1 STRING, op2 S
     WHEN "ora" RETURN SFMT("VECTOR_DISTANCE((%1), (%2), COSINE)", op1, op2)
     -- SQL Server bug? Must cast STRING/TEXT parameter to VECTOR!
     WHEN "snc" RETURN SFMT("VECTOR_DISTANCE('cosine', (%1), CAST(%2 AS VECTOR(%3)) )", op1, op2, vector_dimension)
+    WHEN "mys" RETURN SFMT("DISTANCE( (%1), (%2), 'COSINE' )", op1, op2)
+    WHEN "mdb" RETURN SFMT("VEC_DISTANCE_COSINE( (%1), (%2) )", op1, op2)
     OTHERWISE RETURN "?"
     END CASE
 END FUNCTION
@@ -605,6 +616,8 @@ FUNCTION _vector_sql_placeholder(vector_dimension INTEGER) RETURNS STRING
     CASE fgl_db_driver_type()
     WHEN "pgs" RETURN SFMT("?::vector(%1)",vector_dimension)
     WHEN "ora" RETURN SFMT("VECTOR(?,%1,FLOAT32)",vector_dimension)
+    WHEN "mys" RETURN "STRING_TO_VECTOR(?)"
+    WHEN "mdb" RETURN "VEC_FromText(?)"
     WHEN "snc" RETURN "?"
     OTHERWISE  RETURN "?"
     END CASE
@@ -616,6 +629,8 @@ FUNCTION _vector_sql_fetch_expr(expr STRING, vector_dimension INTEGER) RETURNS S
     WHEN "pgs" RETURN SFMT("%1::text",expr)
     WHEN "ora" RETURN expr -- Must be fetched into TEXT !
     WHEN "snc" RETURN SFMT("CAST(%1 AS VARCHAR(MAX))",expr) -- Fetch into TEXT!
+    WHEN "mys" RETURN SFMT("VECTOR_TO_STRING(%1)",expr)
+    WHEN "mdb" RETURN SFMT("VEC_ToText(%1)",expr)
     OTHERWISE  RETURN expr
     END CASE
 END FUNCTION
