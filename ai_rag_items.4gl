@@ -26,10 +26,13 @@ PRIVATE CONSTANT c_ai_provider_gemini = "gemini"
 PRIVATE CONSTANT c_ai_provider_anthropic = "anthropic"
 PRIVATE CONSTANT c_ai_provider_mistral = "mistral"
 PRIVATE CONSTANT c_ai_provider_openai  = "openai"
+PRIVATE CONSTANT c_ai_provider_voyageai  = "voyageai" -- only for vectors embeddings
 
 TYPE t_parameters RECORD
   ai_provider STRING,
   ai_model STRING,
+  emb_provider STRING,
+  emb_model STRING,
   data_file STRING,
   dbsource STRING,
   dbuser STRING,
@@ -82,7 +85,7 @@ MAIN
     DEFINE params_file TEXT
     DEFINE dbserver STRING
     DEFINE x, s INTEGER
-    DEFINE prev_ai_provider STRING
+    DEFINE prev_emb_provider STRING
     DEFINE prev_vector_dim INTEGER
     DEFINE item_list DYNAMIC ARRAY OF t_item
     DEFINE item_list_attr DYNAMIC ARRAY OF t_item_attr
@@ -124,6 +127,8 @@ MAIN
        ELSE
           LET params.ai_provider = "anthropic"
           LET params.ai_model = "clause-opus-4-6"
+          LET params.emb_provider = _default_embedding_provider(params.ai_provider)
+          LET params.emb_model = _default_embedding_model(params.emb_provider)
           LET params.data_file = "items_1.json"
           LET params.dbsource = "test1+driver='dbmpgs_9'"
           LET params.dbuser = "pgsuser"
@@ -134,6 +139,8 @@ MAIN
        IF num_args()>=3 THEN
           LET params.ai_provider = arg_val(x:=x+1)
           LET params.ai_model = arg_val(x:=x+1)
+          LET params.emb_provider = _default_embedding_provider(params.ai_provider)
+          LET params.emb_model = _default_embedding_model(params.emb_provider)
           LET params.data_file = arg_val(x:=x+1)
        END IF
        IF num_args()>3 THEN
@@ -169,6 +176,7 @@ MAIN
 
         INPUT BY NAME dbserver, params.dbsource,
                       params.ai_provider, params.ai_model,
+                      params.emb_provider, params.emb_model,
                       params.vector_dimension,
                       params.max_cosine_distance,
                       params.temperature,
@@ -180,18 +188,22 @@ MAIN
                       user_question_2, llm_response_2
             ATTRIBUTES(WITHOUT DEFAULTS)
 
-            BEFORE FIELD ai_provider
-               LET prev_ai_provider = params.ai_provider
             ON CHANGE ai_provider
-               IF NOT _mbox_yn("Provider change implies vector re-calculation, proceed?")
+               LET params.ai_model = _default_model(params.ai_provider)
+
+            BEFORE FIELD emb_provider
+               LET prev_emb_provider = params.emb_provider
+            ON CHANGE emb_provider
+display "ON CHANGE emb_provider: ", params.emb_provider
+               IF NOT _mbox_yn("Embedding Model change implies vector re-calculation, proceed?")
                OR NOT _mbox_yn("MAX cosine distance needs to be adapted to embedding model, proceed?")
                THEN
-                  LET params.ai_provider = prev_ai_provider
+                  LET params.emb_provider = prev_emb_provider
                   CONTINUE DIALOG
                END IF
-               LET prev_ai_provider = params.ai_provider
-               LET params.ai_model = _default_model(params.ai_provider)
-               LET params.max_cosine_distance = _best_max_cosine_distance(params.ai_provider)
+               LET prev_emb_provider = params.emb_provider
+               LET params.emb_model = _default_embedding_model(params.emb_provider)
+               LET params.max_cosine_distance = _best_max_cosine_distance(params.emb_provider)
                LET search_vector = NULL
                UPDATE smitems SET emb = NULL
                LET s = fill_item_list(item_list,params.vector_dimension)
@@ -232,7 +244,8 @@ MAIN
            LET llm_response_2 = NULL
 
         ON ACTION compute_vector_embeddings
-           CALL compute_vector_embeddings(params.ai_provider,params.vector_dimension)
+           CALL compute_vector_embeddings(params.emb_provider, params.emb_model,
+                                          params.vector_dimension)
            LET s = fill_item_list(item_list,params.vector_dimension)
            CALL item_list_attr.clear()
            LET context_data = NULL
@@ -242,9 +255,8 @@ MAIN
         ON ACTION search_vector
            LET context_data = NULL
            LET llm_response_1 = NULL
-           LET search_vector = compute_search_vector(params.ai_provider,
-                                                     params.vector_dimension,
-                                                     search_context)
+           LET search_vector = compute_search_vector(params.emb_provider, params.emb_model,
+                                                     params.vector_dimension, search_context)
            IF search_vector IS NULL THEN
                CALL _mbox_ok("Could not compute search vector.")
            END IF
@@ -278,6 +290,8 @@ MAIN
         ON ACTION ask_llm_2
            LET llm_response_2 =
                send_question_to_ai_2(params.ai_provider,
+                                     params.emb_provider,
+                                     params.emb_model,
                                      params.temperature,
                                      system_message,
                                      params.max_cosine_distance,
@@ -427,7 +441,7 @@ END FUNCTION
 
 FUNCTION _best_max_cosine_distance(ai_provider STRING) RETURNS FLOAT
     CASE ai_provider
-    WHEN c_ai_provider_anthropic -- Must use VoyageAI for vector generation!
+    WHEN c_ai_provider_voyageai
         RETURN 0.5
     WHEN c_ai_provider_openai
         RETURN 0.6
@@ -440,28 +454,63 @@ FUNCTION _best_max_cosine_distance(ai_provider STRING) RETURNS FLOAT
     END CASE
 END FUNCTION
 
+FUNCTION _default_embedding_provider(
+    ai_provider STRING
+) RETURNS STRING
+    CASE ai_provider
+    WHEN c_ai_provider_anthropic -- Must use VoyageAI for vector generation!
+        RETURN c_ai_provider_voyageai
+    WHEN c_ai_provider_openai
+        RETURN ai_provider
+    WHEN c_ai_provider_mistral
+        RETURN ai_provider
+    WHEN c_ai_provider_gemini
+        RETURN ai_provider
+    OTHERWISE
+        DISPLAY "Unexpected AI provider: ", ai_provider
+        EXIT PROGRAM 1
+    END CASE
+    RETURN NULL
+END FUNCTION
+
+FUNCTION _default_embedding_model(
+    emb_provider STRING
+) RETURNS STRING
+    CASE emb_provider
+    WHEN c_ai_provider_voyageai
+        RETURN "voyage-3-large"
+    WHEN c_ai_provider_openai
+        RETURN "text-embedding-3-small"
+    WHEN c_ai_provider_mistral
+        RETURN "mistral-embed"
+    WHEN c_ai_provider_gemini
+        RETURN "gemini-embedding-001"
+    OTHERWISE
+        DISPLAY "Unexpected embedding provider: ", emb_provider
+        EXIT PROGRAM 1
+    END CASE
+    RETURN NULL
+END FUNCTION
+
 FUNCTION _init_vector_embedding_request(
-    ai_provider STRING,
-    --ai_emb_model STRING,
+    emb_provider STRING,
+    emb_model STRING,
     vector_dimension INTEGER,
     te_client aim_vectors.t_client INOUT,
     te_request aim_vectors.t_text_embedding_request INOUT
 ) RETURNS ()
-    CASE ai_provider
-    WHEN c_ai_provider_anthropic -- Must use VoyageAI for vector generation!
-        CALL te_client.set_defaults("voyageai","voyage-3-large")
+    CALL te_client.set_defaults(emb_provider,emb_model)
+    CASE emb_provider
+    WHEN c_ai_provider_voyageai
         CALL te_request.set_defaults(te_client,NULL)
     WHEN c_ai_provider_openai
-        CALL te_client.set_defaults(ai_provider,"text-embedding-3-small")
         CALL te_request.set_defaults(te_client,vector_dimension)
     WHEN c_ai_provider_mistral
-        CALL te_client.set_defaults(ai_provider,"mistral-embed")
         CALL te_request.set_defaults(te_client,NULL) -- dim is always 1024 with mistral
     WHEN c_ai_provider_gemini
-        CALL te_client.set_defaults(ai_provider,"gemini-embedding-001")
         CALL te_request.set_defaults(te_client,vector_dimension)
     OTHERWISE
-        DISPLAY "Unexpected AI provider: ", ai_provider
+        DISPLAY "Unexpected vector embedding provider: ", emb_provider
         EXIT PROGRAM 1
     END CASE
 END FUNCTION
@@ -473,7 +522,8 @@ FUNCTION _build_context_data(
 END FUNCTION
 
 FUNCTION compute_vector_embeddings(
-    ai_provider STRING,
+    emb_provider STRING,
+    emb_model STRING,
     vector_dimension INTEGER
 ) RETURNS ()
 
@@ -488,7 +538,7 @@ FUNCTION compute_vector_embeddings(
 
     LOCATE vector IN MEMORY
 
-    CALL _init_vector_embedding_request(ai_provider,vector_dimension,te_client,te_request)
+    CALL _init_vector_embedding_request(emb_provider,emb_model,vector_dimension,te_client,te_request)
 
     SELECT COUNT(*) INTO tt FROM smitems
 
@@ -504,7 +554,7 @@ display "context data: ", source
         CALL te_request.set_source(source)
         LET s = te_client.send_text_embedding_request(te_request,te_response)
         IF s < 0 THEN
-            CALL _mbox_ok(SFMT("ERROR: Could not get text embedding from %1.\n Probably HTTP 429? Try again.",ai_provider))
+            CALL _mbox_ok(SFMT("ERROR: Could not get text embedding from %1.\n Probably HTTP 429? Try again.",emb_provider))
             EXIT FOREACH
         END IF
         LET vector = te_response.get_vector()
@@ -517,7 +567,8 @@ display "context data: ", source
 END FUNCTION
 
 FUNCTION compute_search_vector(
-    ai_provider STRING,
+    emb_provider STRING,
+    emb_model STRING,
     vector_dimension INTEGER,
     source STRING
 ) RETURNS STRING
@@ -528,14 +579,14 @@ FUNCTION compute_search_vector(
     DEFINE te_request aim_vectors.t_text_embedding_request
     DEFINE te_response aim_vectors.t_text_embedding_response
 
-    CALL _init_vector_embedding_request(ai_provider,vector_dimension,te_client,te_request)
+    CALL _init_vector_embedding_request(emb_provider,emb_model,vector_dimension,te_client,te_request)
 
     MESSAGE "Waiting for answer..."; CALL ui.Interface.refresh()
 
     CALL te_request.set_source(source)
     LET s = te_client.send_text_embedding_request(te_request,te_response)
     IF s < 0 THEN
-        CALL _mbox_ok(SFMT("ERROR: Could not get text embedding from %1.\n",ai_provider))
+        CALL _mbox_ok(SFMT("ERROR: Could not get text embedding from %1.\n",emb_provider))
         LET vector = NULL
     ELSE
         LET vector = te_response.get_vector()
@@ -747,6 +798,8 @@ END FUNCTION
 # matching rows directly from the user question...
 FUNCTION send_question_to_ai_2(
     ai_provider STRING,
+    emb_provider STRING,
+    emb_model STRING,
     temperature FLOAT,
     system_message STRING,
     max_cosine_distance FLOAT,
@@ -765,9 +818,11 @@ FUNCTION send_question_to_ai_2(
     DISPLAY "User question:\n", user_question
     DISPLAY "Max cosine distance:\n", max_cosine_distance
 
-    LET search_vector = compute_search_vector(ai_provider,
+    LET search_vector = compute_search_vector(emb_provider,
+                                              emb_model,
                                               vector_dimension,
                                               user_question)
+    DISPLAY "Search vector:\n", search_vector
     IF search_vector IS NULL THEN
        RETURN "More context is required: Generated vector is NULL"
     END IF
@@ -786,6 +841,8 @@ FUNCTION send_question_to_ai_2(
     CALL fill_item_list_attrs(item_list,context_items,item_list_attr)
     MESSAGE SFMT("Found %1 matching items in database!",x)
 
+    DISPLAY "System message for final question to LLM:\n"
+    DISPLAY system_message
     LET response = send_question_to_ai_1(ai_provider,
                                          temperature,
                                          system_message,

@@ -6,9 +6,10 @@ VBOX
 
 GRID
 {
-SQL DB server/source:[dbs                    ][src                         ]
-AI provider/model:   [pro            ][mod             ]
-Vector dim:          [dim    ]  Max cosine dist: [csm ]  Temperature: [tmp ]
+SQL DB server/source: [dbs                    ][src                         ]
+AI LLM model:         [pro             ][mod                                ]
+AI Embedding model:   [emp             ][emm                                ]
+Vector dim:           [dim    ]  Max cosine dist: [csm ]  Temperature: [tmp ]
 [b1                    ][b2                     ][b3                       ]
 }
 END
@@ -108,9 +109,17 @@ COMBOBOX pro = FORMONLY.ai_provider, NOT NULL,
     ("mistral","Mistral/Mistral"),
     ("gemini","Google/Gemini"),
     ("anthropic","Anthropic/Claude")
-  ),
-  COMMENT="WARNING: Changing AI provider resets generated vectors!";
+  );
 EDIT mod = FORMONLY.ai_model, STRETCH=X, SCROLL;
+COMBOBOX emp = FORMONLY.emb_provider, NOT NULL,
+  ITEMS = (
+    ("openai","OpenAI"),
+    ("mistral","Mistral"),
+    ("gemini","Gemini"),
+    ("voyageai","VoyageAI")
+  ),
+  COMMENT="WARNING: Changing vector embedding provider resets generated vectors!";
+EDIT emm = FORMONLY.emb_model, STRETCH=X, SCROLL;
 COMBOBOX dim = FORMONLY.vector_dimension, NOT NULL,
   ITEMS = (128, 384, 768, 1024, 1536);
 EDIT csm = FORMONLY.max_cosine_distance, NOT NULL,
