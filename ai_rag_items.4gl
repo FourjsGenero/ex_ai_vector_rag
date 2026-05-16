@@ -14,14 +14,6 @@ TYPE t_item RECORD
        emb TEXT
      END RECORD
 
-TYPE t_item_attr RECORD
-       pkey INT,
-       short_name STRING,
-       category STRING,
-       description STRING,
-       emb STRING
-     END RECORD
-
 PRIVATE CONSTANT c_ai_provider_gemini = "gemini"
 PRIVATE CONSTANT c_ai_provider_anthropic = "anthropic"
 PRIVATE CONSTANT c_ai_provider_mistral = "mistral"
@@ -88,7 +80,7 @@ MAIN
     DEFINE prev_emb_provider STRING
     DEFINE prev_vector_dim INTEGER
     DEFINE item_list DYNAMIC ARRAY OF t_item
-    DEFINE item_list_attr DYNAMIC ARRAY OF t_item_attr
+    DEFINE item_list_attr DYNAMIC ARRAY OF STRING
     DEFINE search_context STRING = "Sport articles"
     DEFINE search_vector STRING
     DEFINE context_data STRING
@@ -424,7 +416,7 @@ END FUNCTION
 FUNCTION fill_item_list_attrs(
     item_list DYNAMIC ARRAY OF t_item,
     context_items DYNAMIC ARRAY OF t_item,
-    item_list_attr DYNAMIC ARRAY OF t_item_attr
+    item_list_attr DYNAMIC ARRAY OF STRING
 ) RETURNS ()
 
     DEFINE x, n INTEGER
@@ -433,7 +425,7 @@ FUNCTION fill_item_list_attrs(
     FOR x = 1 TO context_items.getLength()
         LET n = item_list.search("pkey",context_items[x].pkey)
         IF n>0 THEN
-            LET item_list_attr[n].description = "green bold"
+            LET item_list_attr[n] = "green bold"
         END IF
     END FOR
 
@@ -806,7 +798,7 @@ FUNCTION send_question_to_ai_2(
     vector_dimension INTEGER,
     user_question STRING,
     item_list DYNAMIC ARRAY OF t_item,
-    item_list_attr DYNAMIC ARRAY OF t_item_attr
+    item_list_attr DYNAMIC ARRAY OF STRING
 ) RETURNS STRING
 
     DEFINE response STRING
