@@ -109,7 +109,7 @@ After compilation, run the main program to start the demo:
 $ export ANTHROPIC_API_KEY="sk-ant-..."
 $ export VOYAGE_API_KEY="pa-b..."
 
-$ fglrun ai_rag_quotes.42m "anthropic" "clause-opus-4-6" "items_1.json" "mydbsrc" myuser mypswd
+$ fglrun ai_rag_quotes.42m "anthropic" "claude-opus-4-8" "items_1.json" "mydbsrc" myuser mypswd
 ```
 
 ### Using the demo program

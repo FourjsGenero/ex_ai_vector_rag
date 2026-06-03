@@ -118,7 +118,7 @@ MAIN
           CALL util.JSON.parse(params_file,params)
        ELSE
           LET params.ai_provider = "anthropic"
-          LET params.ai_model = "clause-opus-4-6"
+          LET params.ai_model = "claude-opus-4-8"
           LET params.emb_provider = _default_embedding_provider(params.ai_provider)
           LET params.emb_model = _default_embedding_model(params.emb_provider)
           LET params.data_file = "items_1.json"
