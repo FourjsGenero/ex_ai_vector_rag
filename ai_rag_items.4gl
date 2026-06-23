@@ -332,7 +332,7 @@ PRIVATE DEFINE _ai_model_list DYNAMIC ARRAY OF RECORD
 
     ]
 
-FUNCTION _default_model(ai_provider STRING) RETURNS STRING
+PRIVATE FUNCTION _default_model(ai_provider STRING) RETURNS STRING
     DEFINE x INTEGER
     LET x = _ai_model_list.search("provider",ai_provider)
     IF x>0 THEN
@@ -431,7 +431,7 @@ FUNCTION fill_item_list_attrs(
 
 END FUNCTION
 
-FUNCTION _best_max_cosine_distance(ai_provider STRING) RETURNS FLOAT
+PRIVATE FUNCTION _best_max_cosine_distance(ai_provider STRING) RETURNS FLOAT
     CASE ai_provider
     WHEN c_ai_provider_voyageai
         RETURN 0.5
@@ -446,7 +446,7 @@ FUNCTION _best_max_cosine_distance(ai_provider STRING) RETURNS FLOAT
     END CASE
 END FUNCTION
 
-FUNCTION _default_embedding_provider(
+PRIVATE FUNCTION _default_embedding_provider(
     ai_provider STRING
 ) RETURNS STRING
     CASE ai_provider
@@ -465,7 +465,7 @@ FUNCTION _default_embedding_provider(
     RETURN NULL
 END FUNCTION
 
-FUNCTION _default_embedding_model(
+PRIVATE FUNCTION _default_embedding_model(
     emb_provider STRING
 ) RETURNS STRING
     CASE emb_provider
@@ -484,7 +484,7 @@ FUNCTION _default_embedding_model(
     RETURN NULL
 END FUNCTION
 
-FUNCTION _init_vector_embedding_request(
+PRIVATE FUNCTION _init_vector_embedding_request(
     emb_provider STRING,
     emb_model STRING,
     vector_dimension INTEGER,
@@ -507,7 +507,7 @@ FUNCTION _init_vector_embedding_request(
     END CASE
 END FUNCTION
 
-FUNCTION _build_context_data(
+PRIVATE FUNCTION _build_context_data(
     rec t_item
 ) RETURNS STRING
     RETURN SFMT(`"%1" (%2): "%3"`, rec.short_name, rec.category, rec.description)
@@ -632,7 +632,7 @@ display rec.pkey, "  cosine distance: ", (cosim using "--&.&&&&&&&"), "  max: ",
 
 END FUNCTION
 
-FUNCTION _vector_sql_data_type(vector_dimension INTEGER) RETURNS STRING
+PRIVATE FUNCTION _vector_sql_data_type(vector_dimension INTEGER) RETURNS STRING
     CASE fgl_db_driver_type()
     WHEN "pgs" RETURN SFMT("VECTOR(%1)",vector_dimension)
     WHEN "ora" RETURN SFMT("VECTOR(%1,FLOAT32)",vector_dimension)
@@ -643,7 +643,7 @@ FUNCTION _vector_sql_data_type(vector_dimension INTEGER) RETURNS STRING
     END CASE
 END FUNCTION
 
-FUNCTION _vector_sql_cosine_distance(vector_dimension INTEGER, op1 STRING, op2 STRING) RETURNS STRING
+PRIVATE FUNCTION _vector_sql_cosine_distance(vector_dimension INTEGER, op1 STRING, op2 STRING) RETURNS STRING
     CASE fgl_db_driver_type()
     WHEN "pgs" RETURN SFMT("((%1) <=> (%2))", op1, op2)
     WHEN "ora" RETURN SFMT("VECTOR_DISTANCE((%1), (%2), COSINE)", op1, op2)
@@ -655,7 +655,7 @@ FUNCTION _vector_sql_cosine_distance(vector_dimension INTEGER, op1 STRING, op2 S
     END CASE
 END FUNCTION
 
-FUNCTION _vector_sql_placeholder(vector_dimension INTEGER) RETURNS STRING
+PRIVATE FUNCTION _vector_sql_placeholder(vector_dimension INTEGER) RETURNS STRING
     CASE fgl_db_driver_type()
     WHEN "pgs" RETURN SFMT("?::vector(%1)",vector_dimension)
     WHEN "ora" RETURN SFMT("VECTOR(?,%1,FLOAT32)",vector_dimension)
@@ -666,7 +666,7 @@ FUNCTION _vector_sql_placeholder(vector_dimension INTEGER) RETURNS STRING
     END CASE
 END FUNCTION
 
-FUNCTION _vector_sql_fetch_expr(expr STRING, vector_dimension INTEGER) RETURNS STRING
+PRIVATE FUNCTION _vector_sql_fetch_expr(expr STRING, vector_dimension INTEGER) RETURNS STRING
     LET vector_dimension = NULL
     CASE fgl_db_driver_type()
     WHEN "pgs" RETURN SFMT("%1::text",expr)
@@ -731,7 +731,7 @@ FUNCTION send_question_to_ai_1(
     WHEN c_ai_provider_anthropic
         CALL ant_client.set_defaults("claude-haiku-4-5")
         CALL ant_request.set_defaults(ant_client)
-        LET ant_request.temperature = temperature
+        --LET ant_request.temperature = temperature # not supported anymore
     WHEN c_ai_provider_gemini
         CALL gem_client.set_defaults("gemini-3-flash-preview")
         CALL gem_request.set_defaults(gem_client)
