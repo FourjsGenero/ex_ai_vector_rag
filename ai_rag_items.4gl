@@ -1,10 +1,6 @@
 IMPORT util
 
-IMPORT FGL aim_anthropic
-IMPORT FGL aim_openai
-IMPORT FGL aim_gemini
-IMPORT FGL aim_mistral
-IMPORT FGL aim_vectors
+IMPORT FGL com.fourjs.ai.fgl_ai_sdk.*
 
 TYPE t_item RECORD
        pkey INT,

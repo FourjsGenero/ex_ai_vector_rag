@@ -1,0 +1,18 @@
+{
+  "name": "ex_ai_vector_rag",
+  "version": "1.0.0",
+  "description": "RAG + LLM sample using vector embeddings in SQL databases",
+  "author": "Sebastien FLAESCH",
+  "license": "MIT",
+  "repository": "https://github.com/FourjsGenero/ex_ai_vector_rag",
+  "main": "ai_rag_items",
+  "genero": ">=6.0.0",
+  "dependencies": {
+    "fgl": {
+      "fgl_ai_sdk_2": "1.0.0"
+    }
+  },
+  "docs": [
+    "README.md"
+  ]
+}

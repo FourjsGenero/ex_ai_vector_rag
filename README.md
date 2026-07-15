@@ -39,7 +39,7 @@ This source code is under [MIT license](./LICENSE)
 
 ## Prerequisites
 
-* Latest Genero version
+* Genero BDL 6.x or later
 * GNU Make
 * FGL AI API SDK from `fgl_ai_sdk` repository
 * SQL database versions and requirements:
