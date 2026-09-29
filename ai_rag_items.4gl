@@ -322,8 +322,10 @@ PRIVATE DEFINE _ai_model_list DYNAMIC ARRAY OF RECORD
         ( provider: "openai", model: "gpt-5-codex" ),
         ( provider: "openai", model: "gpt-4.1" ),
 
+        ( provider: "anthropic", model: "claude-opus-5-5" ),
         ( provider: "anthropic", model: "claude-opus-5" ),
         ( provider: "anthropic", model: "claude-opus-4-8" ),
+        ( provider: "anthropic", model: "claude-sonnet-5-5" ),
         ( provider: "anthropic", model: "claude-sonnet-5" ),
         ( provider: "anthropic", model: "claude-haiku-4-5" ),
 
